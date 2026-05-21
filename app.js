@@ -3,6 +3,9 @@ import {
   getFirestore, collection, addDoc, getDocs,
   query, orderBy, limit, onSnapshot, startAfter, serverTimestamp, Timestamp
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import {
+  getStorage, ref, uploadBytes, getDownloadURL
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBLNmdl3zORDKiPQG2dxoXMnZHKPXYuE88",
@@ -13,11 +16,13 @@ const firebaseConfig = {
   appId: "1:494567825127:web:f8360c9cd41577fae14c42",
 };
 
-const fbApp = initializeApp(firebaseConfig);
-const db   = getFirestore(fbApp);
+const fbApp  = initializeApp(firebaseConfig);
+const db     = getFirestore(fbApp);
+const storage = getStorage(fbApp);
 
 // ── Estado ──
-let currentUser = localStorage.getItem('liga_username') || null;
+let currentUser  = localStorage.getItem('liga_username') || null;
+let selectedFile = null;
 
 // ── DOM ──
 const modalOverlay     = document.getElementById('modal-overlay');
@@ -31,6 +36,11 @@ const postContent      = document.getElementById('post-content');
 const charCount        = document.getElementById('char-count');
 const submitPostBtn    = document.getElementById('submit-post');
 const feed             = document.getElementById('feed');
+const fileInput        = document.getElementById('file-input');
+const attachBtn        = document.getElementById('attach-btn');
+const imagePreview     = document.getElementById('image-preview');
+const previewImg       = document.getElementById('preview-img');
+const removeImageBtn   = document.getElementById('remove-image');
 
 // ── Helpers ──
 const avatarLetter = name => (name || '?').trim().charAt(0).toUpperCase();
@@ -49,10 +59,20 @@ function formatDate(ts) {
   });
 }
 
+function canSubmit() {
+  return currentUser && (postContent.value.trim().length > 0 || selectedFile !== null);
+}
+
 function renderPost(post) {
   const card = document.createElement('div');
   card.className = 'post-card';
   card.dataset.id = post.id;
+  const imgHtml = post.imageUrl
+    ? `<img class="post-image" src="${post.imageUrl}" alt="imagen" loading="lazy">`
+    : '';
+  const textHtml = post.content
+    ? `<div class="post-content">${escapeHtml(post.content)}</div>`
+    : '';
   card.innerHTML = `
     <div class="post-header">
       <div class="avatar">${avatarLetter(post.username)}</div>
@@ -61,10 +81,37 @@ function renderPost(post) {
         <span class="post-date">${formatDate(post.created_at)}</span>
       </div>
     </div>
-    <div class="post-content">${escapeHtml(post.content)}</div>
+    ${textHtml}
+    ${imgHtml}
   `;
   return card;
 }
+
+// ── Imagen en composer ──
+attachBtn.addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 8 * 1024 * 1024) {
+    alert('La imagen no puede superar 8 MB.');
+    fileInput.value = '';
+    return;
+  }
+  selectedFile = file;
+  previewImg.src = URL.createObjectURL(file);
+  imagePreview.classList.remove('hidden');
+  submitPostBtn.disabled = !canSubmit();
+});
+
+removeImageBtn.addEventListener('click', () => {
+  URL.revokeObjectURL(previewImg.src);
+  selectedFile = null;
+  fileInput.value = '';
+  previewImg.src = '';
+  imagePreview.classList.add('hidden');
+  submitPostBtn.disabled = !canSubmit();
+});
 
 // ── Modal username ──
 function showModal() {
@@ -82,7 +129,7 @@ function setUser(name) {
   currentUserName.textContent  = currentUser;
   composerAvatar.textContent   = avatarLetter(currentUser);
   composerUsername.textContent = currentUser;
-  submitPostBtn.disabled = postContent.value.trim().length === 0;
+  submitPostBtn.disabled = !canSubmit();
   hideModal();
 }
 
@@ -101,25 +148,41 @@ changeUserBtn.addEventListener('click', showModal);
 postContent.addEventListener('input', () => {
   const len = postContent.value.length;
   charCount.textContent = `${len} / 1000`;
-  submitPostBtn.disabled = len === 0 || !currentUser;
+  submitPostBtn.disabled = !canSubmit();
 });
 
 submitPostBtn.addEventListener('click', async () => {
-  const content = postContent.value.trim();
-  if (!content || !currentUser) return;
+  if (!canSubmit()) return;
 
   submitPostBtn.disabled = true;
   submitPostBtn.classList.add('loading');
   submitPostBtn.textContent = 'Publicando...';
 
   try {
+    let imageUrl = null;
+
+    if (selectedFile) {
+      const storageRef = ref(storage, `images/${Date.now()}_${selectedFile.name}`);
+      const snap = await uploadBytes(storageRef, selectedFile);
+      imageUrl = await getDownloadURL(snap.ref);
+    }
+
     await addDoc(collection(db, 'posts'), {
       username: currentUser,
-      content,
+      content: postContent.value.trim(),
+      imageUrl,
       created_at: serverTimestamp(),
     });
+
     postContent.value = '';
     charCount.textContent = '0 / 1000';
+    if (selectedFile) {
+      URL.revokeObjectURL(previewImg.src);
+      selectedFile = null;
+      fileInput.value = '';
+      previewImg.src = '';
+      imagePreview.classList.add('hidden');
+    }
   } catch (err) {
     alert('Error al publicar. Intenta de nuevo.');
     console.error(err);
@@ -127,7 +190,7 @@ submitPostBtn.addEventListener('click', async () => {
 
   submitPostBtn.classList.remove('loading');
   submitPostBtn.textContent = 'Publicar 🏀';
-  submitPostBtn.disabled = true;
+  submitPostBtn.disabled = !canSubmit();
 });
 
 // ── Feed ──
@@ -143,9 +206,8 @@ async function initFeed() {
     snapshot.forEach(doc => feed.appendChild(renderPost({ id: doc.id, ...doc.data() })));
   }
 
-  // Escucha posts nuevos en tiempo real
-  const now   = Timestamp.now();
-  const newQ  = query(postsRef, orderBy('created_at'), startAfter(now));
+  const now  = Timestamp.now();
+  const newQ = query(postsRef, orderBy('created_at'), startAfter(now));
   onSnapshot(newQ, snap => {
     snap.docChanges().forEach(change => {
       if (change.type === 'added') {

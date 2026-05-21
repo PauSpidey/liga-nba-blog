@@ -47,8 +47,16 @@
           placeholder="¿Qué pasó hoy en la liga? Resultados, crónicas, trash talk, rotaciones..."
           maxlength="1000"
         ></textarea>
+        <div id="image-preview" class="image-preview hidden">
+          <img id="preview-img" src="" alt="preview">
+          <button type="button" id="remove-image" class="remove-image" title="Quitar imagen">✕</button>
+        </div>
         <div class="composer-footer">
-          <span id="char-count" class="char-count">0 / 1000</span>
+          <div class="composer-left">
+            <input type="file" id="file-input" accept="image/*" style="display:none">
+            <button type="button" id="attach-btn" class="attach-btn">🖼️ Imagen</button>
+            <span id="char-count" class="char-count">0 / 1000</span>
+          </div>
           <button id="submit-post" disabled>Publicar 🏀</button>
         </div>
       </div>
