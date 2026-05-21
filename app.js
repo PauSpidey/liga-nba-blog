@@ -3,9 +3,6 @@ import {
   getFirestore, collection, addDoc, getDocs,
   query, orderBy, limit, onSnapshot, startAfter, serverTimestamp, Timestamp
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import {
-  getStorage, ref, uploadBytes, getDownloadURL
-} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBLNmdl3zORDKiPQG2dxoXMnZHKPXYuE88",
@@ -16,9 +13,19 @@ const firebaseConfig = {
   appId: "1:494567825127:web:f8360c9cd41577fae14c42",
 };
 
-const fbApp  = initializeApp(firebaseConfig);
-const db     = getFirestore(fbApp);
-const storage = getStorage(fbApp);
+const fbApp = initializeApp(firebaseConfig);
+const db    = getFirestore(fbApp);
+
+const IMGBB_KEY = '4cc9dadc480900e02ed6276d7927c6c9';
+
+async function uploadToImgBB(file) {
+  const formData = new FormData();
+  formData.append('image', file);
+  const res  = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_KEY}`, { method: 'POST', body: formData });
+  const data = await res.json();
+  if (!data.success) throw new Error('Error al subir imagen');
+  return data.data.url;
+}
 
 // ── Estado ──
 let currentUser  = localStorage.getItem('liga_username') || null;
@@ -162,9 +169,7 @@ submitPostBtn.addEventListener('click', async () => {
     let imageUrl = null;
 
     if (selectedFile) {
-      const storageRef = ref(storage, `images/${Date.now()}_${selectedFile.name}`);
-      const snap = await uploadBytes(storageRef, selectedFile);
-      imageUrl = await getDownloadURL(snap.ref);
+      imageUrl = await uploadToImgBB(selectedFile);
     }
 
     await addDoc(collection(db, 'posts'), {
