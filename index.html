@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Liga NBA · El Blog</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Modal nombre -->
+  <div id="modal-overlay" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-icon">🏀</div>
+      <h2>¿Cómo te llaman en la liga?</h2>
+      <p>Pon tu nombre o alias. Solo necesitas hacerlo una vez.</p>
+      <input type="text" id="username-input" placeholder="Ej: KingJames27, El Capi..." maxlength="20" autocomplete="off">
+      <button id="save-username" disabled>Entrar a la liga</button>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <div class="header-inner">
+      <div class="logo">🏀 LIGA NBA FRIENDS</div>
+      <div class="user-info">
+        <span class="user-label">Jugando como</span>
+        <span id="current-user-name">—</span>
+        <button id="change-user-btn" title="Cambiar nombre">✏️</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- Composer -->
+    <section class="composer-section">
+      <div class="composer-card">
+        <div class="composer-header">
+          <div class="avatar" id="composer-avatar">?</div>
+          <span id="composer-username">Tú</span>
+        </div>
+        <textarea
+          id="post-content"
+          placeholder="¿Qué pasó hoy en la liga? Resultados, crónicas, trash talk, rotaciones..."
+          maxlength="1000"
+        ></textarea>
+        <div class="composer-footer">
+          <span id="char-count" class="char-count">0 / 1000</span>
+          <button id="submit-post" disabled>Publicar 🏀</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Feed -->
+    <section class="feed-section">
+      <div id="feed">
+        <div class="loading-state">Cargando la liga...</div>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
